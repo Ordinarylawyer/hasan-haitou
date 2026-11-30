@@ -169,8 +169,8 @@
   // ---------------------------------------------------------------
   function renderForm() {
     const h = [];
-    if (state.ui.tpl) h.push(renderTemplates());
-    if (example) h.push(`<div class="card ex-banner"><b>${esc(example.title)}</b><p>${esc(example.note || '')}</p><p class="sub">論点整理：${rontenLinks(example)}　${procLink(example)}</p></div>`);
+    if (tplOpen) h.push(renderTemplates());
+    if (example) h.push(`<div class="card ex-banner">設例「<b>${esc(example.title)}</b>」を読み込んでいます。<p>${esc(example.note || '')}</p><p class="sub">論点整理：${rontenLinks(example)}　${procLink(example, 'この設例の計算の過程を見る')}</p></div>`);
     h.push(card('事件', renderMeta(), 'meta'));
     h.push(card(`債権者（${state.creditors.length}）`, renderCreditors(), 'creditors'));
     h.push(card(`届出と債権調査（${state.filings.length}件）`, renderFilings(), 'filings'));
@@ -187,16 +187,27 @@
     return `<details class="card" data-card="${id}" ${openCards.has(id) ? 'open' : ''}><summary><h2>${esc(title)}</h2></summary>${body}</details>`;
   };
 
+  // テンプレート・設例の欄（最初は開いておく。JSON には保存しない）
+  let tplOpen = true;
+  let exListOpen = false; // 「設例から選ぶ」を開いているか
+  const exGroupsOpen = new Set(); // 開いている分類
   function renderTemplates() {
-    return `<div class="card tpl"><div class="row between"><h2>テンプレート・設例</h2>${btn('closeTpl', '閉じる')}</div>
-      <p class="hint">設例は計算の確認用に作った架空の事件です。読み込むと今の入力は置き換わります（先に JSON に保存してください）。設例の期待値は手計算で、テストで1円単位まで照合しています。</p>
-      <div class="tpl-list">${btn('tplBlank', '空の事件（簡易配当）', '', 'small primary')}${btn('tplInterim', '空の事件（中間配当→最後配当）')}${btn('tplEstate', '空の事件（財団不足・按分弁済）')}</div>
-      <p class="hint">論点ごとに分類しています（複数の論点にわたる設例は、それぞれの項目に入れています）。「計算の過程」は、設例ごとの計算の順序・考え方と結果をまとめた説明（GitHub 上の docs/設例の計算過程.md）を開きます。</p>
-      ${HB.EXAMPLE_GROUPS.map(([g, ids], gi) => `<details class="ex-group" ${gi === 0 ? 'open' : ''}><summary>${esc(g)}（${ids.length}）</summary><ul class="ex-list">${ids.map((id) => HB.EXAMPLES.find((x) => x.id === id)).filter(Boolean).map((e) => `<li><button class="link" data-act="loadExample" data-id="${e.id}">${esc(e.title)}</button>　${procLink(e)}<div class="sub">論点整理：${rontenLinks(e)}</div></li>`).join('')}</ul></details>`).join('')}</div>`;
+    const groups = HB.EXAMPLE_GROUPS.map(([g, ids], gi) => {
+      const list = ids.map((id) => HB.EXAMPLES.find((x) => x.id === id)).filter(Boolean);
+      const open = exGroupsOpen.has(gi);
+      return `<details class="ex-group" data-exgroup="${gi}" ${open ? 'open' : ''}><summary>${esc(g)}（${list.length}件）</summary><ul class="ex-list">${list.map((e) => `<li><button class="link" data-act="loadExample" data-id="${e.id}">${esc(e.title)}</button>　${procLink(e)}<div class="sub">${esc(e.note || '')}</div><div class="sub">論点整理：${rontenLinks(e)}</div></li>`).join('')}</ul></details>`;
+    }).join('');
+    return `<section class="card tpl"><div class="row between"><h2>テンプレート・設例</h2>${btn('closeTpl', '閉じる', '', 'small')}</div>
+      <p class="hint">空の事件の入力欄を用意します（今の入力は消えます。続きをするときは先に JSON に保存してください）。</p>
+      <div class="tpl-list">${btn('tplBlank', '空の事件（簡易配当）', '', 'small')}${btn('tplInterim', '空の事件（中間配当→最後配当）', '', 'small')}${btn('tplEstate', '空の事件（財団不足・按分弁済）', '', 'small')}</div>
+      <details class="ex-pick" ${exListOpen ? 'open' : ''}><summary>設例から選ぶ（${HB.EXAMPLES.length}件。テストで結果を確かめている架空の事件。複数の論点にわたる設例は、関係する分類のそれぞれに重ねて載せている）</summary>
+      <p class="hint">各設例の計算の順序・考え方と結果は「<a href="${DOC_BASE}${encodeURIComponent('設例の計算過程.md')}" target="_blank" rel="noopener noreferrer">設例の計算過程</a>」にまとめています。各設例の「計算の過程」から、その設例の説明に飛べます。期待値は手計算で、1円単位まで照合しています。</p>
+      ${groups}</details></section>`;
   }
   const DOC_BASE = 'https://github.com/Ordinarylawyer/hasan-haitou/blob/main/docs/';
-  const procLink = (e) => `<a class="ex-proc" href="${DOC_BASE}${encodeURIComponent('設例の計算過程.md')}#${e.id}" target="_blank" rel="noopener">計算の過程</a>`;
-  const rontenLinks = (e) => (e.ronten || []).map((r) => esc(r)).join('、');
+  const RONTEN_ANCHOR = { 1: '第1-アプリの対象と書面', 2: '第2-財団債権か破産債権か', 3: '第3-破産債権の順位', 4: '第4-債権調査と確定債権管理', 5: '第5-配当の計算最後配当簡易配当', 6: '第6-中間配当追加配当同意配当簡易分配', 7: '第7-財団債権の弁済と按分弁済' };
+  const procLink = (e, text) => `<a class="ex-proc" href="${DOC_BASE}${encodeURIComponent('設例の計算過程.md')}#${e.id}" target="_blank" rel="noopener noreferrer">${esc(text || '計算の過程')}</a>`;
+  const rontenLinks = (e) => (e.ronten || []).map((r) => `<a href="${DOC_BASE}${encodeURIComponent('論点整理.md')}#${encodeURIComponent(RONTEN_ANCHOR[r.split('-')[0]] || '')}" target="_blank" rel="noopener noreferrer">${esc(r)}</a>`).join('、');
 
   function renderMeta() {
     const m = 'meta';
@@ -494,8 +505,8 @@
     const i = el.dataset.i != null ? Number(el.dataset.i) : null;
     const j = el.dataset.j != null ? Number(el.dataset.j) : null;
     switch (a) {
-      case 'openTpl': state.ui.tpl = true; break;
-      case 'closeTpl': state.ui.tpl = false; break;
+      case 'openTpl': tplOpen = true; break;
+      case 'closeTpl': tplOpen = false; break;
       case 'tplBlank': case 'tplInterim': case 'tplEstate': {
         if (!(await ask('今の入力を消して、空の事件にしますか？'))) return;
         state = blankState(); example = null;
@@ -508,6 +519,7 @@
         const ex = HB.EXAMPLES.find((e) => e.id === el.dataset.id);
         if (!ex || !(await ask(`「${ex.title}」を読み込みます。今の入力は置き換わります。`))) return;
         state = fromInput(JSON.parse(JSON.stringify(ex.input))); example = ex;
+        exListOpen = true; HB.EXAMPLE_GROUPS.forEach(([, ids], gi) => { if (ids.includes(ex.id)) exGroupsOpen.add(gi); });
         if (ex.estatePay) state.ui.view = 'estate';
         break;
       }
@@ -602,7 +614,13 @@
     window.scrollTo(0, y);
   }
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el) { e.preventDefault(); onAct(el); } });
-  document.addEventListener('toggle', (e) => { const c = e.target; if (c && c.matches && c.matches('details[data-card]')) { if (c.open) openCards.add(c.dataset.card); else openCards.delete(c.dataset.card); } }, true);
+  document.addEventListener('toggle', (e) => {
+    const c = e.target;
+    if (!c || !c.matches) return;
+    if (c.matches('details[data-card]')) { if (c.open) openCards.add(c.dataset.card); else openCards.delete(c.dataset.card); }
+    if (c.matches('details.ex-pick')) exListOpen = c.open;
+    if (c.matches('details[data-exgroup]')) { const g = Number(c.dataset.exgroup); if (c.open) exGroupsOpen.add(g); else exGroupsOpen.delete(g); }
+  }, true);
   document.addEventListener('input', (e) => { if (e.target.type !== 'checkbox' && e.target.tagName !== 'SELECT') onField(e, false); });
   document.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.bind) onField(e, true); });
   $('#loadfile').addEventListener('change', (e) => {
@@ -610,12 +628,12 @@
     f.text().then((t) => {
       const j = JSON.parse(t);
       state = j.version && j.ui ? Object.assign(blankState(), j, { settings: Object.assign({}, HB.DEFAULT_SETTINGS, j.settings || {}) }) : fromInput(j);
-      example = null; renderAll();
+      example = null; tplOpen = false; renderAll();
     }).catch((err) => notify(`読み込めませんでした：${err.message}`));
     e.target.value = '';
   });
-  // 最初の表示：設例1
-  state = fromInput(JSON.parse(JSON.stringify(HB.EXAMPLES[0].input)));
-  example = HB.EXAMPLES[0];
+  // 最初の表示：空の事件（簡易配当）。上にテンプレート・設例の欄を開いておく
+  state = blankState(); example = null;
+  state.creditors = [blankCreditor()]; state.filings = [blankFiling(1, state.creditors[0].id)];
   renderAll();
 })();
