@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 640" width="1280" height="640">
+  <rect width="1280" height="640" fill="#1E3A5F"/>
+  <rect x="40" y="40" width="1200" height="560" rx="36" fill="#F7F5F0"/>
+  <image href="icon.svg" x="80" y="140" width="360" height="360"/>
+  <text x="490" y="230" font-family="Noto Sans CJK JP, sans-serif" font-weight="900" font-size="46" fill="#1E3A5F">破産配当 債権管理・配当表作成</text>
+  <text x="492" y="300" font-family="Noto Sans CJK JP, sans-serif" font-weight="700" font-size="38" fill="#4B5563">hasan-haitou ― 破産事件の配当表</text>
+  <g font-family="Noto Sans CJK JP, sans-serif" font-size="30" fill="#1F2937">
+    <text x="492" y="380">・届出・認否・確定を管理し破産債権者表を作成</text>
+    <text x="492" y="428">・最後・簡易・同意・中間・追加配当の配当表</text>
+    <text x="492" y="476">・財団不足の場合の財団債権の按分弁済</text>
+  </g>
+</svg>
