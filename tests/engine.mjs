@@ -222,5 +222,26 @@ t('すべての設例が論点ごとの分類のいずれかに入っている�
   for (const id of inGroup) assert.ok(HB.EXAMPLES.some((e) => e.id === id), `分類に存在しない設例 ${id}`);
 });
 
+t('包括的禁止命令の期間：1年の期間中の禁止の日数だけ満了日を延ばし、延びた期間の分も繰り返し除く（法148条1項3号括弧書）', () => {
+  const ban = [{ from: '2026-03-02', to: '2026-06-14' }];
+  const a = HB.classifyTax({ dueDate: '2025-04-30', startAt: '2026-06-15T17:00', banPeriods: ban });
+  assert.equal(a.result, 'estate'); assert.equal(a.limit, '2026-08-13');
+  assert.equal(HB.classifyTax({ dueDate: '2025-04-30', startAt: '2026-06-15T17:00' }).result, 'priority');
+  const b = HB.classifyTax({ dueDate: '2024-12-31', startAt: '2026-06-15T17:00', banPeriods: ban });
+  assert.equal(b.result, 'priority'); assert.equal(b.limit, '2025-12-31'); // 1年の満了後の禁止期間は除かない
+});
+t('租税等として届け出られた枝番が財団債権に当たるときは警告する', () => {
+  const input = { meta: { startAt: '2026-06-15T17:00', banPeriods: [{ from: '2026-03-02', to: '2026-06-14' }] }, creditors: [{ id: 'c', name: '○○市' }],
+    filings: [{ no: 1, creditorId: 'c', branches: [{ branch: 1, type: '固定資産税', filed: 100000, nature: 'A:tax', publicClaim: { dueDate: '2025-04-30' } }, { branch: 2, type: '法人税', filed: 100000, nature: 'A:tax', publicClaim: { dueDate: '2024-12-31' } }] }] };
+  const w = HB.ledger(input).warnings;
+  assert.ok(w.some((x) => /^1-1（固定資産税）は財団債権に当たります/.test(x)), w.join('／'));
+  assert.ok(!w.some((x) => /^1-2/.test(x)));
+});
+t('設例22：予納金相当額を第2順位にしない設定では、法148条1項1号・2号の中で按分する', () => {
+  const e = HB.EXAMPLES.find((x) => x.id === 'ex22');
+  const r = HB.estatePay(Object.assign({}, e.input, { settings: { estateDepositTier: false } }));
+  eq(r.rows.map((x) => [x.id, x.pay]), [['fee', 800000], ['dep', 192307], ['cost', 7692], ['tax', 0], ['wage', 0]]);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

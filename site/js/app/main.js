@@ -24,7 +24,7 @@
   const blankRound = (kind) => ({ kind: kind || 'simple', simpleType: 'small', basis: 'art78', upTo: '', date: '', permittedOn: '', publishedOn: '', arrivalReportedOn: '', fund: '', decisions: {}, priorPayments: [], overrides: {} });
   const blankState = () => ({
     version: 1,
-    meta: { caseNo: '', court: '', debtor: '', debtorType: 'corp', trustee: '', startDate: '', startTime: '', petitioner: 'self', docDate: '' },
+    meta: { caseNo: '', court: '', debtor: '', debtorType: 'corp', trustee: '', startDate: '', startTime: '', petitioner: 'self', docDate: '', banPeriods: [] },
     creditors: [],
     filings: [],
     estateClaims: [],
@@ -43,6 +43,8 @@
   // 状態 → エンジンの入力
   function toInput(s) {
     const meta = Object.assign({}, s.meta, { startAt: s.meta.startDate ? `${s.meta.startDate}${s.meta.startTime ? 'T' + s.meta.startTime : ''}` : '' });
+    meta.banPeriods = (s.meta.banPeriods || []).filter((b) => b.from && b.to).map((b) => ({ from: b.from, to: b.to }));
+    if (!meta.banPeriods.length) delete meta.banPeriods;
     const creditors = s.creditors.map((c) => ({ id: c.id, name: c.name, zip: c.zip, address: c.address, acceptSmall: !!c.acceptSmall }));
     const filings = s.filings.map((f) => ({
       no: int(f.no) == null ? f.no : int(f.no), creditorId: f.creditorId, filedOn: f.filedOn,
@@ -99,6 +101,7 @@
     const s = blankState();
     const m = inp.meta || {};
     s.meta = Object.assign(s.meta, m);
+    s.meta.banPeriods = (m.banPeriods || []).map((b) => ({ from: b.from || '', to: b.to || '' }));
     if (m.startAt) { s.meta.startDate = m.startAt.slice(0, 10); s.meta.startTime = m.startAt.slice(11, 16); }
     s.creditors = (inp.creditors || []).map((c) => Object.assign(blankCreditor(), c, { acceptSmall: c.acceptSmall !== false }));
     const str = (v) => (v == null ? '' : String(v));
@@ -215,8 +218,12 @@
       ${sel(`${m}.debtorType`, '破産者の種類', [['corp', '法人'], ['individual', '個人']])}${inp(`${m}.trustee`, '破産管財人')}
       ${date(`${m}.startDate`, '破産手続開始の日')}${inp(`${m}.startTime`, '開始の時刻', '', 'time')}
       ${sel(`${m}.petitioner`, '申立て', [['self', '自己申立て'], ['creditor', '債権者申立て'], ['other', 'その他']])}${date(`${m}.docDate`, '破産債権者表の作成日')}</div>
-      ${state.meta.startDate ? `<p class="hint">開始前3か月間の給料の境目：${esc(HB.wareki(HB.wageBoundary(state.meta.startDate)))}以後の労働の対価が財団債権（法149条1項）</p>` : ''}`;
+      ${state.meta.startDate ? `<p class="hint">開始前3か月間の給料の境目：${esc(HB.wareki(HB.wageBoundary(state.meta.startDate)))}以後の労働の対価が財団債権（法149条1項）</p>` : ''}
+      <div class="sub-card"><b>包括的禁止命令（法25条1項）</b><p class="hint">申立て後、開始決定までの間に包括的禁止命令が発せられ、国税滞納処分ができなかった期間を入れます。租税等が財団債権となる「納期限から1年」の計算では、この期間を除きます（法148条1項3号括弧書）。</p>
+        ${(state.meta.banPeriods || []).map((b, i) => `<div class="row">${date(`${m}.banPeriods.${i}.from`, '発令の日')}${date(`${m}.banPeriods.${i}.to`, '禁止の最後の日（開始決定があればその前日）')}${btn('delBan', '削除', `data-i="${i}"`, 'small danger')}</div>`).join('')}
+        <div class="row">${btn('addBan', '期間を追加', '', 'small')}</div></div>`;
   }
+  const banPeriods = () => (state.meta.banPeriods || []).filter((b) => b.from && b.to);
 
   function renderCreditors() {
     const rows = state.creditors.map((c, i) => `<tr><td class="c">${i + 1}</td><td><input class="in" data-bind="creditors.${i}.name" value="${esc(c.name)}"></td><td><input class="in" data-bind="creditors.${i}.zip" value="${esc(c.zip)}"></td><td><input class="in" data-bind="creditors.${i}.address" value="${esc(c.address)}"></td><td class="c"><input type="checkbox" data-bind="creditors.${i}.acceptSmall" ${c.acceptSmall ? 'checked' : ''}></td><td><input class="in" data-bind="creditors.${i}.bank" value="${esc(c.bank)}" placeholder="JSON にだけ保存"></td><td>${btn('delCreditor', '削除', `data-i="${i}"`, 'small danger')}</td></tr>`).join('');
@@ -258,7 +265,7 @@
       <details ${more ? 'open' : ''}><summary>別除権・条件・租税等・確定手続・一部代位など</summary><div class="grid">
         ${chk(`${p}.secured`, '別除権・準別除権付', true)}${chk(`${p}.publicClaim`, '租税等・罰金等（調査・確定の対象外）', true)}${chk(`${p}.titled`, '有名義')}${chk(`${p}.debtorObjection`, '破産者の異議')}
         ${b.secured ? `${inp(`${p}.asset`, '別除権の目的財産')}${num(`${p}.plannedShortfall`, '予定不足額')}${num(`${p}.shortfallAdmitted`, '予定不足額の認否（認める額）')}${chk(`${p}.rootMortgage`, '根抵当権', true)}${b.rootMortgage ? num(`${p}.maxAmount`, '極度額') : ''}` : ''}
-        ${b.publicClaim ? `${date(`${p}.dueDate`, '納期限')}${chk(`${p}.appeal`, '審査請求・訴訟等による不服申立て', true)}${b.appeal ? date(`${p}.appealEndedOn`, '不服申立ての手続の終了日') : ''}${b.dueDate && state.meta.startDate ? `<p class="hint span-all">${esc(HB.classifyTax({ dueDate: b.dueDate, startAt: state.meta.startDate }).reason)}</p>` : ''}` : ''}
+        ${b.publicClaim ? `${date(`${p}.dueDate`, '納期限')}${chk(`${p}.appeal`, '審査請求・訴訟等による不服申立て', true)}${b.appeal ? date(`${p}.appealEndedOn`, '不服申立ての手続の終了日') : ''}${b.dueDate && state.meta.startDate ? `<p class="hint span-all">${esc(HB.classifyTax({ dueDate: b.dueDate, startAt: state.meta.startDate, banPeriods: banPeriods() }).reason)}</p>` : ''}` : ''}
         ${sel(`${p}.condition`, '条件', COND_OPTS)}${inp(`${p}.objectionBy`, '異議を述べた債権者')}${date(`${p}.objectionWithdrawnOn`, '異議の撤回日')}
         ${sel(`${p}.detStatus`, '異議等のある債権の確定手続', DET_OPTS, true)}${b.detStatus === 'assessed' || b.detStatus === 'judged' ? `${num(`${p}.detAmount`, '確定した額（異議等のあった部分のうち）')}${date(`${p}.detDate`, '確定日')}` : ''}
         ${num(`${p}.remaining`, '実体法上の残債権額（注記用）')}${inp(`${p}.subGroup`, '一部代位のまとまり（同じ名前を付ける）')}${sel(`${p}.subRole`, '一部代位の立場', [['', '（なし）'], ['original', '原債権者'], ['subrogee', '代位者']])}
@@ -273,7 +280,7 @@
       <td><input class="in" data-bind="estateClaims.${i}.subGroup" value="${esc(e.subGroup)}" size="6"><select class="in" data-bind="estateClaims.${i}.subRole"><option value="">－</option><option value="original" ${e.subRole === 'original' ? 'selected' : ''}>原債権者</option><option value="subrogee" ${e.subRole === 'subrogee' ? 'selected' : ''}>代位者</option></select></td>
       <td>${btn('delEstate', '削除', `data-i="${i}"`, 'small danger')}</td></tr>`).join('');
     return `<table class="mini form"><thead><tr><th>財団債権者</th><th>内容</th><th>順位（法152条）</th><th>額</th><th>弁済済み</th><th>知れた日</th><th title="財団債権を被担保債権とする担保権（法152条1項ただし書）">担保権</th><th>一部代位</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="row">${btn('addEstate', '財団債権を追加')}</div>${hint('未払額（額−弁済済み）は配当可能額の計算で控除します。知れた日が配当の基準時（法203条）より後のものは控除せず警告します。順位は財団不足の按分弁済で使います。')}`;
+      <div class="row">${btn('addEstate', '財団債権を追加')}</div>${hint('未払額（額−弁済済み）は配当可能額の計算で控除します。知れた日が配当の基準時（法203条）より後のものは控除せず警告します。順位は財団不足の按分弁済で使います。')}${state.meta.petitioner === 'creditor' && !state.estateClaims.some((e) => e.tier === 'deposit') ? `<p class="hint warn">債権者申立ての事件です。申立債権者が納めた予納金の償還請求権は財団債権（法148条1項1号）です。未償還なら、順位を「予納金相当額」として入れてください（申立手数料・郵券等の申立ての費用も同号の財団債権です）。</p>` : ''}`;
   }
 
   function renderFund() {
@@ -348,7 +355,7 @@
     if (!start) out.push('<p class="hint warn">「事件」の破産手続開始の日を入れてください。</p>');
     // 租税
     let taxRes = '';
-    if (start && H.taxDue) { const r = HB.classifyTax({ dueDate: H.taxDue, startAt: start }); taxRes = `<p class="calc-out">${r.result === 'estate' ? '財団債権' : '優先的破産債権'}：${esc(r.reason)}</p>`; }
+    if (start && H.taxDue) { const r = HB.classifyTax({ dueDate: H.taxDue, startAt: start, banPeriods: banPeriods() }); taxRes = `<p class="calc-out">${r.result === 'estate' ? '財団債権' : '優先的破産債権'}：${esc(r.reason)}</p>`; }
     out.push(`<h3>租税等の区分（法148条1項3号）</h3><div class="calc-line">${date(`${hp}.taxDue`, '納期限')}${taxRes}</div>`);
     // 退職手当
     let ret = '';
@@ -527,6 +534,8 @@
       case 'save': download(`${fileBase()}.json`, new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' })); return;
       case 'saveAnon': download('破産配当_名前等を消したもの.json', new Blob([JSON.stringify(anonymized(), null, 1)], { type: 'application/json' })); return;
       case 'clear': if (!(await ask('入力をすべて消しますか？（元に戻せません）'))) return; state = blankState(); example = null; break;
+      case 'addBan': (state.meta.banPeriods = state.meta.banPeriods || []).push({ from: '', to: '' }); break;
+      case 'delBan': state.meta.banPeriods.splice(i, 1); break;
       case 'addCreditor': { const c = blankCreditor(); c.acceptSmall = !!state.settings.acceptSmallDefault; state.creditors.push(c); break; }
       case 'delCreditor': if (!(await ask('この債権者を削除しますか？'))) return; state.creditors.splice(i, 1); break;
       case 'addFiling': { const no = Math.max(0, ...state.filings.map((f) => int(f.no) || 0)) + 1; state.filings.push(blankFiling(no, '')); break; }
