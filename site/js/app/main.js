@@ -173,7 +173,7 @@
   function renderForm() {
     const h = [];
     if (tplOpen) h.push(renderTemplates());
-    if (example) h.push(`<div class="card ex-banner">設例「<b>${esc(example.title)}</b>」を読み込んでいます。<p>${esc(example.note || '')}</p><p class="sub">論点整理：${rontenLinks(example)}　${procLink(example, 'この設例の計算の過程を見る')}</p></div>`);
+    if (example) h.push(`<div class="card ex-banner">設例「<b>${esc(example.title)}</b>」を読み込んでいます。<p>${esc(example.note || '')}</p>${example.helper ? '<p class="sub">この設例は「区分の補助計算・機構の立替払」の欄にも入力しています（下の欄で区分の計算を確かめられます）。</p>' : ''}<p class="sub">論点整理：${rontenLinks(example)}　${procLink(example, 'この設例の計算の過程を見る')}</p></div>`);
     h.push(card('事件', renderMeta(), 'meta'));
     h.push(card(`債権者（${state.creditors.length}）`, renderCreditors(), 'creditors'));
     h.push(card(`届出と債権調査（${state.filings.length}件）`, renderFilings(), 'filings'));
@@ -364,7 +364,7 @@
     // 子の監護の費用
     let sup = '';
     if (start && H.supLines) {
-      const inst = String(H.supLines).split(/\n/).map((l) => l.split(/[,，\s]+/)).filter((a) => a[0]).map(([due, amt, ch, mo]) => ({ due, amount: int0(amt), children: int(ch) || 1, months: int(mo) || 1 }));
+      const inst = HB.parseSupportLines(H.supLines);
       const r = HB.supportSplit({ installments: inst, startAt: start, includeAfter: state.settings.childSupportInstallmentsAfterStart });
       sup = `<p class="calc-out">優先的破産債権（Ａ－ｃ(3)）${yen(r.priority)}円／一般破産債権 ${yen(r.general)}円${r.afterStart ? `／開始後に支払期が来る分 ${yen(r.afterStart)}円（破産債権に含めない）` : ''}</p>`;
     }
@@ -376,7 +376,7 @@
     // 機構
     let jl = '';
     if (int(H.jAdv) != null) {
-      const wages = String(H.jWages || '').split(/\n/).map((l) => l.split(/[,，\s]+/)).filter((a) => a[0]).map(([label, due, est, pri]) => ({ label, due, estate: int0(est), priority: int0(pri) }));
+      const wages = HB.parseJlhsWages(H.jWages);
       const r = HB.jlhs({ name: H.jName || '元従業員', retire: { estate: int0(H.jRetE), priority: int0(H.jRetP) }, wages, advance: int(H.jAdv) }, state.settings);
       const t = (arr) => arr.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.class === 'estate' ? '財団債権' : x.class === 'priority' ? '優先的破産債権' : '－'}</td><td class="n">${yen(x.amount)}</td><td>${x.subrogation ? `一部代位（${x.subrogation.role === 'original' ? '原債権者' : '代位者'}・${esc(x.subrogation.group)}）` : ''}</td></tr>`).join('');
       jl = `<table class="mini"><thead><tr><th colspan="4">機構（代位者）</th></tr></thead><tbody>${t(r.agency)}</tbody><thead><tr><th colspan="4">元従業員</th></tr></thead><tbody>${t(r.worker)}</tbody></table><div class="row">${btn('jlhsApply', '財団債権・届出に書き込む')}</div>`;
@@ -526,6 +526,7 @@
         const ex = HB.EXAMPLES.find((e) => e.id === el.dataset.id);
         if (!ex || !(await ask(`「${ex.title}」を読み込みます。今の入力は置き換わります。`))) return;
         state = fromInput(JSON.parse(JSON.stringify(ex.input))); example = ex;
+        if (ex.helper) { state.ui.helper = JSON.parse(JSON.stringify(ex.helper)); openCards.add('helpers'); }
         exListOpen = true; HB.EXAMPLE_GROUPS.forEach(([, ids], gi) => { if (ids.includes(ex.id)) exGroupsOpen.add(gi); });
         if (ex.estatePay) state.ui.view = 'estate';
         break;
@@ -576,7 +577,7 @@
   // 機構の立替払の結果を財団債権・届出に書き込む
   function applyJlhs() {
     const H = state.ui.helper;
-    const wages = String(H.jWages || '').split(/\n/).map((l) => l.split(/[,，\s]+/)).filter((x) => x[0]).map(([label, due, est, pri]) => ({ label, due, estate: int0(est), priority: int0(pri) }));
+    const wages = HB.parseJlhsWages(H.jWages);
     const name = H.jName || '元従業員';
     const r = HB.jlhs({ name, retire: { estate: int0(H.jRetE), priority: int0(H.jRetP) }, wages, advance: int(H.jAdv) }, state.settings);
     const ensure = (nm) => { let c = state.creditors.find((x) => x.name === nm); if (!c) { c = Object.assign(blankCreditor(), { name: nm }); state.creditors.push(c); } return c; };

@@ -243,5 +243,35 @@ t('設例22：予納金相当額を第2順位にしない設定では、法148�
   eq(r.rows.map((x) => [x.id, x.pay]), [['fee', 800000], ['dep', 192307], ['cost', 7692], ['tax', 0], ['wage', 0]]);
 });
 
+t('補助計算の欄の入力を持つ設例：補助計算の結果が、設例の財団債権・届出の額と一致する', () => {
+  const ex = (id) => HB.EXAMPLES.find((x) => x.id === id);
+  const res = (id) => { const e = ex(id); return HB.helperResults(e.helper, e.input.meta, e.input.settings); };
+  const est = (id, eid) => ex(id).input.estateClaims.find((x) => x.id === eid).amount;
+  const br = (id, key) => { const [no, b] = key.split('-'); return ex(id).input.filings.find((f) => String(f.no) === no).branches.find((x) => String(x.branch) === b); };
+  // 設例1：届け出られた固定資産税（納期限令和7年4月30日）は優先的破産債権
+  assert.equal(res('ex1').tax.result, 'priority'); assert.equal(br('ex1', '1-1').nature, 'A:tax');
+  // 設例14：機構の代位分（退職手当の財団部分・4月分の一部）と元従業員の残り
+  const j = res('ex14').jlhs;
+  eq(j.agency.filter((x) => x.class === 'estate').map((x) => x.amount), [est('ex14', 'j1'), est('ex14', 'j2')]);
+  eq(j.worker.map((x) => x.amount), [est('ex14', 'w1'), est('ex14', 'w2')]);
+  // 設例18：子の監護の費用の優先部分と一般部分
+  const sp = res('ex18').support;
+  assert.equal(sp.priority, br('ex18', '2-1').filed); assert.equal(sp.general, br('ex18', '2-2').filed);
+  // 設例23：包括的禁止命令の期間を除くと固定資産税は財団債権
+  assert.equal(res('ex23').tax.result, 'estate'); assert.equal(ex('ex23').input.estateClaims.find((x) => x.id === 'tax').tier, 'general');
+  // 設例24：退職手当の財団債権部分と優先的破産債権部分
+  const rt = res('ex24').retire;
+  assert.equal(rt.estate, est('ex24', 'ret')); assert.equal(rt.priority, br('ex24', '1-1').filed);
+  // 設例25：期限付無利息債権の一般部分と劣後部分
+  const ni = res('ex25').noInterest;
+  assert.equal(ni.general, br('ex25', '1-1').filed); assert.equal(ni.subordinated, br('ex25', '1-2').filed);
+  // 補助計算の入力を持つ設例は、すべて上で確かめている
+  eq(HB.EXAMPLES.filter((e) => e.helper).map((e) => e.id), ['ex1', 'ex14', 'ex18', 'ex23', 'ex24', 'ex25']);
+});
+t('補助計算の欄の入力の読み取り（全角数字・空行・省略した子の数と月数）', () => {
+  eq(HB.parseSupportLines('2026-04-30 100000\n\n2026-05-31，１２００００，2，1'), [{ due: '2026-04-30', amount: 100000, children: 1, months: 1 }, { due: '2026-05-31', amount: 120000, children: 2, months: 1 }]);
+  eq(HB.parseJlhsWages('4月分,2026-04-25,300000,0\n'), [{ label: '4月分', due: '2026-04-25', estate: 300000, priority: 0 }]);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

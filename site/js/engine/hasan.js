@@ -732,6 +732,25 @@
   // 労働者健康安全機構の立替払の充当（エンジン仕様 第9。論点 7-6）
   // ---------------------------------------------------------------
   // w: { name, retire: { estate, priority }, wages: [{ label, due, estate, priority }], advance }
+  // 補助計算の欄の入力（1行に1件、カンマ・空白区切り）の読み取り。画面とテストで同じものを使う
+  const toInt = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[,，\s円]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))); return isFinite(n) ? Math.floor(n) : null; };
+  const rows = (text) => String(text || '').split(/\n/).map((l) => l.trim().split(/[,，\s]+/)).filter((a) => a[0]);
+  // 子の監護の費用：「支払期,額,子の数,月数」
+  HB.parseSupportLines = (text) => rows(text).map(([due, amt, ch, mo]) => ({ due, amount: toInt(amt) || 0, children: toInt(ch) || 1, months: toInt(mo) || 1 }));
+  // 機構の立替払の給料：「月,弁済期,財団部分,優先部分」
+  HB.parseJlhsWages = (text) => rows(text).map(([label, due, est, pri]) => ({ label, due, estate: toInt(est) || 0, priority: toInt(pri) || 0 }));
+  // 補助計算の欄の入力（設例の helper と同じ形）から、各計算の結果をまとめて出す
+  HB.helperResults = function (H, meta, settings) {
+    H = H || {}; meta = meta || {};
+    const start = meta.startAt || '';
+    const out = {};
+    if (start && H.taxDue) out.tax = HB.classifyTax({ dueDate: H.taxDue, startAt: start, banPeriods: meta.banPeriods });
+    if (toInt(H.retAmt) != null) out.retire = HB.retireSplit({ amount: toInt(H.retAmt), last3mBeforeRetire: toInt(H.ret3r) || 0, last3mBeforeStart: toInt(H.ret3s) || 0 });
+    if (start && H.supLines) out.support = HB.supportSplit({ installments: HB.parseSupportLines(H.supLines), startAt: start, includeAfter: (settings || {}).childSupportInstallmentsAfterStart });
+    if (start && toInt(H.niAmt) != null && H.niDue) out.noInterest = HB.noInterestSplit({ amount: toInt(H.niAmt), due: H.niDue, startAt: start });
+    if (toInt(H.jAdv) != null) out.jlhs = HB.jlhs({ name: H.jName || '元従業員', retire: { estate: toInt(H.jRetE) || 0, priority: toInt(H.jRetP) || 0 }, wages: HB.parseJlhsWages(H.jWages), advance: toInt(H.jAdv) }, settings);
+    return out;
+  };
   HB.jlhs = function (w, settings) {
     settings = Object.assign({}, HB.DEFAULT_SETTINGS, settings || {});
     let left = w.advance || 0;
