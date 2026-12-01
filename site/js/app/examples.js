@@ -421,21 +421,93 @@
         { amount: { '1-1': 0, '2-1': 0, '3-1': 0, '4-1': 800000, '5-1': 200000 }, rates: { 'A:tax': '100.0000%', 'A:gpp2': '100.0000%', B: '20.0000%' }, residual: 0 },
       ],
     },
+    {
+      id: 'ex21', title: '設例21 債権者申立て：予納金・申立ての費用の償還をしてからの最後配当', ronten: ['2-8', '4-3', '5-1', '5-7'],
+      note: '債権者Hの申立てによる破産。収入1200万円（裁判所から引き継いだ予納金100万円を含む）、支出（既払の管理費等）50万円。未払の財団債権は、管財人報酬150万円、Hが納めた予納金の償還100万円、Hの申立ての費用（申立手数料・郵券）2万円（いずれも法148条1項1号・2号）。配当・終結の費用3万円。配当可能額 1200万−50万−252万−3万＝895万円。一般破産債権3400万円（Hの遅延損害金200万円には破産者が異議を述べたが確定を妨げない。Jの請負代金500万円は400万円を認め100万円を認めない）に、8,950,000÷34,000,000＝26.3235…% → 26.3235%',
+      input: {
+        meta: meta({ petitioner: 'creditor' }),
+        creditors: [cr('h', '株式会社H（申立債権者）'), cr('i', '株式会社I'), cr('j', 'J建設株式会社')],
+        filings: [
+          { no: 1, creditorId: 'h', branches: [{ branch: 1, type: '貸付金', filed: 18000000, nature: 'B' }, { branch: 2, type: '遅延損害金（開始前日まで）', filed: 2000000, nature: 'B', debtorObjection: true }] },
+          { no: 2, creditorId: 'i', branches: [{ branch: 1, type: '売掛金', filed: 10000000, nature: 'B' }] },
+          { no: 3, creditorId: 'j', branches: [{ branch: 1, type: '請負代金', filed: 5000000, nature: 'B', review: { admitted: 4000000, reason: '追加工事分の合意がない' } }] },
+        ],
+        estateClaims: [
+          { id: 'fee', payee: '破産管財人', tier: 'fee', amount: 1500000 },
+          { id: 'dep', payee: '株式会社H（申立債権者）', tier: 'deposit', amount: 1000000, label: '予納金の償還（法148条1項1号）' },
+          { id: 'cost', payee: '株式会社H（申立債権者）', tier: 'admin', amount: 20000, label: '申立手数料・郵券（法148条1項1号）' },
+        ],
+        ledgerFund: { receipts: [{ label: '不動産売却', amount: 8000000 }, { label: '売掛金回収', amount: 3000000 }, { label: '引継予納金', amount: 1000000 }], expenses: [{ label: '管理費・保険料等（既払）', amount: 500000 }], reserve: { fixed: 30000 } },
+        rounds: [{ kind: 'final', date: '2026-11-20', permittedOn: '2026-11-02', publishedOn: '2026-11-06' }],
+      },
+      expect: {
+        fund: 8950000,
+        amount: { '1-1': 4738230, '1-2': 526470, '2-1': 2632350, '3-1': 1052940 },
+        participating: { '1-2': 2000000, '3-1': 4000000 },
+        rates: { B: '26.3235%' },
+        residual: 10,
+      },
+    },
+    {
+      id: 'ex22', title: '設例22 債権者申立てで財団不足：予納金の全額を償還できない場合', ronten: ['2-8', '7-2'],
+      estatePay: true,
+      note: '債権者Hの申立てによる破産で、異時廃止の見込み。弁済に充てる額100万円。管財人報酬80万円に満額、残り20万円を予納金相当額（Hが納めた予納金50万円）に充てる（200,000÷500,000＝40%）。Hの申立ての費用2万円（法148条1項1号）、租税・給料には回らない。設定で予納金相当額を第2順位としない扱い（法148条1項1号・2号の中で按分）にすると、予納金192,307円・申立ての費用7,692円（38.4615%）になる',
+      input: {
+        meta: meta({ petitioner: 'creditor' }),
+        creditors: [],
+        estateClaims: [
+          { id: 'fee', payee: '破産管財人', tier: 'fee', amount: 800000 },
+          { id: 'dep', payee: '株式会社H（申立債権者）', tier: 'deposit', amount: 500000, label: '予納金の償還（法148条1項1号）' },
+          { id: 'cost', payee: '株式会社H（申立債権者）', tier: 'admin', amount: 20000, label: '申立手数料・郵券（法148条1項1号）' },
+          { id: 'tax', payee: '○○市', tier: 'general', amount: 300000, label: '固定資産税（納期限から1年を経過していないもの）' },
+          { id: 'wage', payee: '元従業員K', tier: 'general', amount: 400000, label: '開始前3か月間の給料' },
+        ],
+        estatePay: { available: 1000000 },
+      },
+      expect: { pay: { fee: 800000, dep: 200000, cost: 0, tax: 0, wage: 0 }, residual: 0 },
+    },
+    {
+      id: 'ex23', title: '設例23 債権者申立てと包括的禁止命令：租税の「納期限から1年」の計算', ronten: ['2-1', '2-8', '3-1'],
+      note: '債権者Hの申立て後、令和8年3月2日に包括的禁止命令（法25条1項）が発せられ、開始決定（令和8年6月15日）の前日まで続いた。固定資産税（納期限令和7年4月30日）は、1年の期間中に禁止の期間があるので、その日数（105日）を除いて数えると満了日が令和8年8月13日に延び、開始当時1年を経過していない財団債権（法148条1項3号括弧書）。法人税（納期限令和6年12月31日）の1年の満了日は禁止命令の前なので延びず、優先的破産債権。配当可能額 500万−80万−50万−60万−2万＝308万円。法人税100万円に満額、残り208万円を一般1200万円に17.3333%',
+      input: {
+        meta: meta({ petitioner: 'creditor', banPeriods: [{ from: '2026-03-02', to: '2026-06-14' }] }),
+        creditors: [cr('t', '○○税務署'), cr('h', '株式会社H（申立債権者）'), cr('i', '株式会社I')],
+        filings: [
+          { no: 1, creditorId: 't', branches: [{ branch: 1, type: '法人税（令和6年3月期）', filed: 1000000, nature: 'A:tax', publicClaim: { dueDate: '2024-12-31' } }] },
+          { no: 2, creditorId: 'h', branches: [{ branch: 1, type: '貸付金', filed: 8000000, nature: 'B' }] },
+          { no: 3, creditorId: 'i', branches: [{ branch: 1, type: '売掛金', filed: 4000000, nature: 'B' }] },
+        ],
+        estateClaims: [
+          { id: 'fee', payee: '破産管財人', tier: 'fee', amount: 800000 },
+          { id: 'dep', payee: '株式会社H（申立債権者）', tier: 'deposit', amount: 500000, label: '予納金の償還（法148条1項1号）' },
+          { id: 'tax', payee: '○○市', tier: 'general', amount: 600000, label: '固定資産税（令和7年度第1期。納期限令和7年4月30日。包括的禁止命令の期間を除くと1年を経過していない）' },
+        ],
+        ledgerFund: { receipts: [{ label: '預金・売掛金回収', amount: 5000000 }], expenses: [], reserve: { fixed: 20000 } },
+        rounds: [{ kind: 'final', date: '2026-11-20' }],
+      },
+      expect: {
+        fund: 3080000,
+        amount: { '1-1': 1000000, '2-1': 1386664, '3-1': 693332 },
+        rates: { 'A:tax': '100.0000%', B: '17.3333%' },
+        residual: 4,
+      },
+    }
   ];
 
   // 設例の分類（画面の「設例から選ぶ」と docs/設例の計算過程.md の目次で使う）。複数の論点にわたる設例は、関係する分類のそれぞれに載せる
   HB.EXAMPLE_GROUPS = [
     ['配当表の書式・配当可能額・配当率と端数', ['ex1', 'ex2', 'ex9']],
-    ['財団債権と破産債権の区分（租税・給料・子の監護の費用）', ['ex1', 'ex18']],
+    ['財団債権と破産債権の区分（租税・給料・子の監護の費用）', ['ex1', 'ex18', 'ex23']],
     ['優先的破産債権の順位・劣後的破産債権', ['ex2', 'ex16', 'ex18']],
-    ['債権調査と確定（取下げ・異議・有名義債権・名義変更・相殺）', ['ex9', 'ex10', 'ex15', 'ex19']],
+    ['債権調査と確定（取下げ・異議・有名義債権・名義変更・相殺）', ['ex9', 'ex10', 'ex15', 'ex19', 'ex21']],
     ['別除権付債権・根抵当権・停止条件付債権・解除条件付債権', ['ex3', 'ex5', 'ex9', 'ex12']],
     ['1000円未満の配当', ['ex4', 'ex7', 'ex13']],
     ['中間配当・寄託・供託', ['ex5', 'ex10', 'ex11', 'ex12', 'ex13']],
     ['既に受けた弁済との調整（101条・109条）・開始時現存額主義', ['ex6', 'ex15', 'ex17', 'ex20']],
     ['追加配当', ['ex7']],
     ['簡易分配（和解契約方式・101条の弁済許可）', ['ex20']],
-    ['財団債権の按分弁済・機構の立替払', ['ex8', 'ex14']],
+    ['財団債権の按分弁済・機構の立替払', ['ex8', 'ex14', 'ex22']],
+    ['債権者申立て（予納金・申立ての費用・包括的禁止命令）', ['ex8', 'ex21', 'ex22', 'ex23']],
   ];
   for (const [g, ids] of HB.EXAMPLE_GROUPS) for (const id of ids) { const e = HB.EXAMPLES.find((x) => x.id === id); if (e) (e.groups = e.groups || []).push(g); }
 })(typeof window !== 'undefined' ? window : globalThis);

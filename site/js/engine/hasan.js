@@ -109,13 +109,23 @@
   HB.classifyTax = function ({ dueDate, startAt, banPeriods }) {
     const start = String(startAt).slice(0, 10);
     if (dueDate > start) return { result: 'estate', reason: '破産手続開始当時、納期限が到来していない（法148条1項3号）' };
-    let banDays = 0;
-    for (const b of banPeriods || []) {
-      const from = b.from > dueDate ? b.from : addDays(dueDate, 1);
-      const to = b.to < start ? b.to : start;
-      if (to >= from) banDays += daysBetween(from, to) + 1;
+    // 「納期限から1年」のうちに包括的禁止命令で滞納処分ができなかった期間があれば、その日数だけ満了日を延ばす。
+    // 延ばした期間にさらに禁止の期間が入ることがあるので、満了日が動かなくなるまで繰り返す
+    const base = addMonths(dueDate, 12);
+    let banDays = 0, limit = base;
+    for (let k = 0; k < 20; k++) {
+      let n = 0;
+      for (const b of banPeriods || []) {
+        if (!b || !b.from || !b.to) continue;
+        const from = b.from > dueDate ? b.from : addDays(dueDate, 1);
+        const to = b.to < limit ? b.to : limit;
+        if (to >= from) n += daysBetween(from, to) + 1;
+      }
+      const next = addDays(base, n);
+      banDays = n;
+      if (next === limit) break;
+      limit = next;
     }
-    const limit = addDays(addMonths(dueDate, 12), banDays);
     if (start <= limit) return { result: 'estate', reason: `納期限から1年を経過していない（1年の満了日 ${limit}${banDays ? `、包括的禁止命令の期間${banDays}日を除く` : ''}。法148条1項3号）`, limit };
     return { result: 'priority', reason: `納期限から1年を経過している（1年の満了日 ${limit}）。優先的破産債権（法98条1項）`, limit };
   };
@@ -293,6 +303,12 @@
         b.codeConfirmed = HB.natureCode(b.natureConfirmed, b);
         if (b.titled) b.note.push('有名義');
         if (b.debtorObjection) b.note.push('破産者異議');
+        // 租税等として届け出られたものが、納期限と開始の日時から財団債権に当たる場合（法148条1項3号）
+        const meta = input.meta || {};
+        if (b.publicClaim && b.publicClaim.dueDate && meta.startAt && /^A:(tax|pub)$/.test(b.nature)) {
+          const ct = HB.classifyTax({ dueDate: b.publicClaim.dueDate, startAt: meta.startAt, banPeriods: meta.banPeriods });
+          if (ct.result === 'estate') warnings.push(`${b.key}（${b.type || "租税等"}）は財団債権に当たります：${ct.reason}。財団債権の欄で扱ってください`);
+        }
         rows.push(b);
       }
     }
