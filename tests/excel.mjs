@@ -70,5 +70,10 @@ await t('区分形式の配当表（設例2・設例16）', async () => {
   const m2 = HB.sectionedModel(clone(HB.EXAMPLES.find((e) => e.id === 'ex2').input), HB.distribute(clone(HB.EXAMPLES.find((e) => e.id === 'ex2').input)));
   assert.deepEqual(clone(m2.sections[0].rows.map((r) => r.rank)), [1, 1, 2, 3, 3, 4]);
 });
+await t('配当率の表示（HB.rateShort）：小数部の末尾の0だけを落とし、整数部の0は残す', () => {
+  const cases = [['50.0000%', '50％'], ['12.3400%', '12.34％'], ['100.0000%', '100％'], ['10%', '10％'], ['0.0000%', '0％'], ['26.3235%', '26.3235％'], ['', '']];
+  for (const [r, want] of cases) assert.equal(HB.rateShort(r), want, r);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
