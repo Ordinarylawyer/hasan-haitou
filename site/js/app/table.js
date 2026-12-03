@@ -7,8 +7,14 @@
   const yen = (HB.yen = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('ja-JP')));
   // 性質の記号を書式の表記（全角。括弧付き数字は半角の (1)）にする
   HB.codeText = (c) => String(c || '').replace(/[A-Da-c]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0xfee0)).replace(/-/g, '－');
-  // 配当率の表示（末尾の0を落とす。50.0000% → 50％）
-  HB.rateShort = (r) => (r ? r.replace(/\.?0+%$/, '%').replace('%', '％') : '');
+  // 配当率の表示（小数部の末尾の0を落とす。50.0000% → 50％、12.3400% → 12.34％。整数部の0は落とさない）
+  HB.rateShort = (r) => {
+    if (!r) return '';
+    const m = /^(\d+)(?:\.(\d*))?%$/.exec(String(r));
+    if (!m) return String(r).replace(/%/g, '％');
+    const frac = (m[2] || '').replace(/0+$/, '');
+    return `${m[1]}${frac ? `.${frac}` : ''}％`;
+  };
 
   HB.FORM_CITE = '様式：野村剛司ほか「破産管財実践マニュアル」書式集（https://www.kanzaimanual.com/format/）の「破産債権者表」「配当表」による（性質欄の私債権 Ａ－ｃ の細分、配当率の順位別の記載、区分別の小計はこのアプリで加えたもの）。';
   HB.LEGEND = [
@@ -39,13 +45,13 @@
     };
     let rateLine = '配当率→優先的破産債権　　％，一般破産債権　　％';
     if (mode === 'round') {
-      const parts = res.layers.filter((l) => l.c > 0).map((l) => `${l.label.replace('優先的破産債権（', '優先（').replace(/）$/, '）')}${HB.rateShort(l.rate) || '0％'}`);
+      const parts = res.layers.filter((l) => l.c > 0).map((l) => `${l.label.replace('優先的破産債権（', '優先（')}${HB.rateShort(l.rate) || '0％'}`);
       rateLine = `${res.kind === 'settlement' ? '分配率' : '配当率'}→${parts.join('，')}`;
       if (res.kind === 'interim' || res.kind === 'additional') rateLine += '（累積の配当率）';
     }
     return {
       settlement: mode === 'round' && res.kind === 'settlement',
-      mode, title: mode === 'round' && res.kind === 'settlement' ? res.label : mode === 'round' ? `${HB.ROUND_LABEL[res.kind]}${res.kind === 'simple' && res.round.simpleType ? `・${{ small: '少額型', openingNotice: '開始時異議確認型', roundNotice: '配当時異議確認型' }[res.round.simpleType]}` : ''}` : '破産債権者表', date: HB.wareki(date).replace(/^令和/, '令和'),
+      mode, title: mode === 'round' && res.kind === 'settlement' ? res.label : mode === 'round' ? `${HB.ROUND_LABEL[res.kind]}${res.kind === 'simple' && res.round.simpleType ? `・${{ small: '少額型', openingNotice: '開始時異議確認型', roundNotice: '配当時異議確認型' }[res.round.simpleType]}` : ''}` : '破産債権者表', date: HB.wareki(date),
       caseNo: meta.caseNo || '', debtor: meta.debtor || '', trustee: meta.trustee || '', groups, totals, rateLine,
       res,
     };
