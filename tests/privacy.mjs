@@ -15,7 +15,7 @@ t('CSP で connect-src を禁止している', () => {
   assert.match(m[1], /form-action 'none'/);
 });
 t('外部のスクリプト・スタイルを読み込まない', () => {
-  for (const m of html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)) assert.ok(!/^https?:/.test(m[1]) || /github\.com/.test(m[1]), m[1]);
+  for (const m of html.matchAll(/<(?:script|link(?![^>]*rel="canonical"))[^>]+(?:src|href)="([^"]+)"/g)) assert.ok(!/^https?:/.test(m[1]) || /github\.com/.test(m[1]), m[1]);
 });
 t('自作のスクリプトに通信の API がない', () => {
   const files = ['site/js/engine/hasan.js', 'site/js/app/main.js', 'site/js/app/table.js', 'site/js/app/excel.js', 'site/js/app/examples.js'];
@@ -34,6 +34,7 @@ t('OGP：og:image が自分の公開ページの画像を指し、その画像�
   assert.ok(img.startsWith(base), img);
   assert.ok(fs.existsSync(path.join(root, 'site', img.slice(base.length))), `${img} が site/ にない`);
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.ok(html.includes(`<link rel="canonical" href="${base}">`), 'canonical が公開ページを指していない');
   for (const f of ['favicon.svg', 'favicon-32.png', 'apple-touch-icon.png']) assert.ok(fs.existsSync(path.join(root, 'site', f)), f);
 });
 console.log(`\n${pass} passed, ${fail} failed`);
