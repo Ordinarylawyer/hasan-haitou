@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>破産配当 債権管理・配当表作成</title>
+<title>破産配当 債権管理・配当表作成 ― 破産債権者表・配当表・按分弁済表</title>
 <meta name="description" content="破産事件の届出・認否・確定を管理し、最後配当・簡易配当・同意配当・中間配当・追加配当の配当表と、財団不足の場合の財団債権の按分弁済表を作ります。ブラウザの中だけで動き、入力した情報をどこにも送りません。">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
@@ -26,7 +26,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="favicon.svg" alt="" width="34" height="34">破産配当 債権管理・配当表作成</div>
+  <h1 class="brand"><img src="favicon.svg" alt="" width="34" height="34">破産配当 債権管理・配当表作成</h1>
   <div class="right noprint">
     <button class="btn light" data-act="openTpl">テンプレート・設例</button>
     <a class="btn light" href="https://github.com/Ordinarylawyer/hasan-haitou/blob/main/docs/%E8%AB%96%E7%82%B9%E6%95%B4%E7%90%86.md" target="_blank" rel="noopener noreferrer" title="論点ごとの結論・根拠（条文・判例・文献）・設例">計算の考え方</a>
@@ -43,9 +43,22 @@
   <div id="form" class="form-col"><noscript>JavaScript を有効にしてください。</noscript></div>
   <div class="result-col"><section class="card result"><div id="result-tabs" class="tabs noprint"></div><div id="result"></div></section></div>
 </main>
-<section class="site-about" aria-labelledby="site-about-h">
+<section class="site-about" aria-labelledby="site-about-h" itemscope itemtype="https://schema.org/WebApplication">
+  <meta itemprop="name" content="破産配当 債権管理・配当表作成">
+  <meta itemprop="url" content="https://ordinarylawyer.github.io/hasan-haitou/">
+  <meta itemprop="applicationCategory" content="BusinessApplication">
+  <meta itemprop="operatingSystem" content="All">
+  <meta itemprop="inLanguage" content="ja">
+  <meta itemprop="isAccessibleForFree" content="true">
+  <span itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="0"><meta itemprop="priceCurrency" content="JPY"></span>
+  <nav aria-label="パンくずリスト">
+    <ol class="site-crumbs" itemscope itemtype="https://schema.org/BreadcrumbList">
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="https://ordinarylawyer.github.io/" target="_blank" rel="noopener noreferrer"><span itemprop="name">民事実務の Web アプリ</span></a><meta itemprop="position" content="1"></li>
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><span itemprop="name">破産配当 債権管理・配当表作成</span><meta itemprop="item" content="https://ordinarylawyer.github.io/hasan-haitou/"><meta itemprop="position" content="2"></li>
+    </ol>
+  </nav>
   <h2 id="site-about-h">このアプリについて</h2>
-  <p>破産事件の債権管理（届出・認否・確定）をして破産債権者表を作り、最後配当・簡易配当・同意配当・中間配当・追加配当の配当表と、財団不足の場合の財団債権の按分弁済表を作る Web アプリです。</p>
+  <p itemprop="description">破産事件の債権管理（届出・認否・確定）をして破産債権者表を作り、最後配当・簡易配当・同意配当・中間配当・追加配当の配当表と、財団不足の場合の財団債権の按分弁済表を作る Web アプリです。</p>
   <ul>
     <li>債権調査（届出・認否・異議・確定・取下げ・名義変更など）をして、破産債権者表を作ります。</li>
     <li>財団債権と破産債権の区分、優先的破産債権・劣後的破産債権の順位を扱います。</li>
